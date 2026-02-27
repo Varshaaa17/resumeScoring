@@ -1,0 +1,155 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/App';
+import { Briefcase, GraduationCap, Target, TrendingUp, Users, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+const HomePage = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  React.useEffect(() => {
+    if (user) {
+      if (user.role === 'recruiter') {
+        navigate('/recruiter/dashboard');
+      } else {
+        navigate('/student/dashboard');
+      }
+    }
+  }, [user, navigate]);
+
+  const handleRoleSelect = (role) => {
+    navigate(`/auth?role=${role}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Hero Section */}
+      <div className="relative overflow-hidden">
+        <div className="absolute inset-0 gradient-glow opacity-50"></div>
+        <div className="max-w-7xl mx-auto px-6 pt-20 pb-24 relative z-10">
+          <div className="text-center mb-16">
+            <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full mb-6">
+              <Zap className="w-4 h-4" />
+              <span className="font-semibold text-sm">AI-Powered ATS Platform</span>
+            </div>
+            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-heading font-bold text-text-primary mb-6 leading-tight">
+              Welcome to <span className="gradient-brand bg-clip-text text-transparent">CareerFit</span>
+            </h1>
+            <p className="text-lg sm:text-xl text-text-secondary max-w-2xl mx-auto mb-12">
+              Make data-driven hiring decisions with AI-powered resume analysis and interpretable matching scores
+            </p>
+          </div>
+
+          {/* Role Selection Cards */}
+          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            {/* Recruiter Card */}
+            <div 
+              className="group bg-white rounded-3xl border border-slate-200 p-8 hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/10 transition-all duration-300 cursor-pointer card-interactive"
+              onClick={() => handleRoleSelect('recruiter')}
+              data-testid="recruiter-card"
+            >
+              <div className="mb-6">
+                <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
+                  <Briefcase className="w-8 h-8 text-primary" />
+                </div>
+                <h3 className="text-2xl font-heading font-bold text-text-primary mb-3">I'm a Recruiter</h3>
+                <p className="text-text-secondary mb-6">
+                  Find the perfect candidates with AI-powered resume screening and ranking
+                </p>
+              </div>
+              <ul className="space-y-3 mb-8">
+                <li className="flex items-start gap-3">
+                  <Target className="w-5 h-5 text-secondary mt-0.5 flex-shrink-0" />
+                  <span className="text-text-secondary">Post jobs and get ranked candidates</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <TrendingUp className="w-5 h-5 text-secondary mt-0.5 flex-shrink-0" />
+                  <span className="text-text-secondary">View detailed skill match percentages</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <Users className="w-5 h-5 text-secondary mt-0.5 flex-shrink-0" />
+                  <span className="text-text-secondary">Process multiple resumes instantly</span>
+                </li>
+              </ul>
+              <Button className="w-full btn-primary" data-testid="recruiter-get-started-btn">
+                Get Started as Recruiter
+              </Button>
+            </div>
+
+            {/* Student Card */}
+            <div 
+              className="group bg-white rounded-3xl border border-slate-200 p-8 hover:border-secondary/30 hover:shadow-2xl hover:shadow-secondary/10 transition-all duration-300 cursor-pointer card-interactive"
+              onClick={() => handleRoleSelect('student')}
+              data-testid="student-card"
+            >
+              <div className="mb-6">
+                <div className="w-16 h-16 bg-secondary/10 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-secondary/20 transition-colors">
+                  <GraduationCap className="w-8 h-8 text-secondary" />
+                </div>
+                <h3 className="text-2xl font-heading font-bold text-text-primary mb-3">I'm a Job Seeker</h3>
+                <p className="text-text-secondary mb-6">
+                  Get AI-powered insights on your resume and job compatibility
+                </p>
+              </div>
+              <ul className="space-y-3 mb-8">
+                <li className="flex items-start gap-3">
+                  <Target className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
+                  <span className="text-text-secondary">Get instant match scores for jobs</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <TrendingUp className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
+                  <span className="text-text-secondary">Identify skill gaps and improvements</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <Users className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
+                  <span className="text-text-secondary">Career timeline analysis</span>
+                </li>
+              </ul>
+              <Button className="w-full bg-secondary hover:bg-secondary/90 text-white rounded-full" data-testid="student-get-started-btn">
+                Get Started as Job Seeker
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Features Section */}
+      <div className="bg-white py-24">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl font-heading font-bold text-text-primary mb-4">Why Choose CareerFit?</h2>
+            <p className="text-lg text-text-secondary max-w-2xl mx-auto">
+              Powered by GPT-4o for accurate, interpretable, and bias-free hiring decisions
+            </p>
+          </div>
+          <div className="grid md:grid-cols-3 gap-8">
+            <div className="text-center">
+              <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Zap className="w-8 h-8 text-primary" />
+              </div>
+              <h3 className="text-xl font-heading font-bold mb-2">AI-Powered Matching</h3>
+              <p className="text-text-secondary">Advanced NLP for semantic similarity and skill extraction</p>
+            </div>
+            <div className="text-center">
+              <div className="w-16 h-16 bg-secondary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Target className="w-8 h-8 text-secondary" />
+              </div>
+              <h3 className="text-xl font-heading font-bold mb-2">Interpretable Scores</h3>
+              <p className="text-text-secondary">Breakdown of technical, soft skills, experience, and education</p>
+            </div>
+            <div className="text-center">
+              <div className="w-16 h-16 bg-accent/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <TrendingUp className="w-8 h-8 text-accent" />
+              </div>
+              <h3 className="text-xl font-heading font-bold mb-2">Career Insights</h3>
+              <p className="text-text-secondary">Timeline analysis and personalized job recommendations</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default HomePage;

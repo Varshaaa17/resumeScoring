@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recruiter Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/recruiter.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <h1>📊 Recruiter Dashboard</h1>
+        <button id="logout-btn" class="btn-secondary">Logout</button>
+      </header>
+
+      <section class="dashboard-grid">
+        <div class="card">
+          <h2>➕ Create New Job</h2>
+          <form id="job-form">
+            <label>Job Title <input type="text" name="title" required /></label>
+            <label>Job Description <textarea name="descriptionText" rows="4" required></textarea></label>
+            <label>Required Technical Skills (comma-separated) <input type="text" name="requiredSkills" placeholder="React, Node.js, MongoDB" /></label>
+            <label>Soft Skills (comma-separated) <input type="text" name="softSkills" placeholder="Communication, Leadership" /></label>
+            <label>Min Years Experience <input type="number" name="minYears" min="0" /></label>
+            <label>Education Requirement <input type="text" name="educationMin" placeholder="Bachelor's, B.Tech" /></label>
+            <button type="submit" class="btn-primary">Create Job</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>📋 Your Jobs</h2>
+          <div id="jobs-list" class="jobs-list"></div>
+        </div>
+      </section>
+
+      <section id="applications-section" class="applications-section" style="display: none;">
+        <div class="card">
+          <h2 id="selected-job-title">Applications</h2>
+          <div id="job-stats" class="job-stats"></div>
+          <div id="applications-list" class="applications-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let selectedJobId = null;
+
+      async function loadJobs() {
+        const res = await fetch("/api/recruiter/jobs");
+        if (!res.ok) return;
+        const jobs = await res.json();
+        const list = document.getElementById("jobs-list");
+        list.innerHTML = "";
+        
+        if (jobs.length === 0) {
+          list.innerHTML = "<p class='empty-state'>No jobs created yet. Create your first job above!</p>";
+          return;
+        }
+
+        jobs.forEach((job) => {
+          const jobCard = document.createElement("div");
+          jobCard.className = "job-card";
+          jobCard.innerHTML = `
+            <div class="job-card-header">
+              <h3>${job.title}</h3>
+              <span class="job-status ${job.status}">${job.status}</span>
+            </div>
+            <p class="job-description">${job.descriptionText.substring(0, 100)}...</p>
+            <button class="btn-view-applications" data-id="${job.id}">View Applications</button>
+          `;
+          jobCard.querySelector(".btn-view-applications").addEventListener("click", () => {
+            selectedJobId = job.id;
+            loadApplications(job.id, job.title);
+          });
+          list.appendChild(jobCard);
+        });
+      }
+
+      async function loadApplications(jobId, jobTitle) {
+        document.getElementById("selected-job-title").textContent = `Applications: ${jobTitle}`;
+        document.getElementById("applications-section").style.display = "block";
+        document.getElementById("applications-section").scrollIntoView({ behavior: "smooth" });
+
+        const res = await fetch(`/api/recruiter/jobs/${jobId}/applications`);
+        if (!res.ok) {
+          alert("Failed to load applications");
+          return;
+        }
+        const apps = await res.json();
+        const list = document.getElementById("applications-list");
+        const statsEl = document.getElementById("job-stats");
+
+        // Calculate statistics
+        const total = apps.length;
+        const accepted = apps.filter(a => a.status === "accepted").length;
+        const rejected = apps.filter(a => a.status === "rejected").length;
+        const pending = apps.filter(a => a.status === "submitted").length;
+        const avgScore = total > 0 
+          ? Math.round(apps.reduce((sum, a) => sum + (a.scoreSnapshot?.finalScore || 0), 0) / total)
+          : 0;
+
+        statsEl.innerHTML = `
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-value">${total}</div>
+              <div class="stat-label">Total Applications</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">${avgScore}%</div>
+              <div class="stat-label">Average Score</div>
+            </div>
+            <div class="stat-card stat-pending">
+              <div class="stat-value">${pending}</div>
+              <div class="stat-label">Pending Review</div>
+            </div>
+            <div class="stat-card stat-accepted">
+              <div class="stat-value">${accepted}</div>
+              <div class="stat-label">Accepted</div>
+            </div>
+            <div class="stat-card stat-rejected">
+              <div class="stat-value">${rejected}</div>
+              <div class="stat-label">Rejected</div>
+            </div>
+          </div>
+        `;
+
+        list.innerHTML = "";
+        
+        if (apps.length === 0) {
+          list.innerHTML = "<p class='empty-state'>No applications yet for this job.</p>";
+          return;
+        }
+
+        apps.forEach((app) => {
+          const score = app.scoreSnapshot?.finalScore ?? 0;
+          const components = app.scoreSnapshot?.components || {};
+          const skillsDetail = app.scoreSnapshot?.skillsDetail || {};
+          const explanation = app.scoreSnapshot?.explanation || "No explanation available.";
+
+          const skillsPercent = Math.round((components.skills || 0) * 100);
+          const experiencePercent = Math.round((components.experience || 0) * 100);
+          const educationPercent = Math.round((components.education || 0) * 100);
+          const semanticPercent = Math.round((components.semantic || 0) * 100);
+
+          const matchedSkills = skillsDetail.matched || [];
+          const missingSkills = skillsDetail.missing || [];
+          const bonusSkills = skillsDetail.bonus || [];
+
+          const scoreColor = score >= 80 ? "#22c55e" : score >= 60 ? "#f59e0b" : "#ef4444";
+          const statusColor = app.status === "accepted" ? "#22c55e" : 
+                             app.status === "rejected" ? "#ef4444" : "#6366f1";
+
+          const appCard = document.createElement("div");
+          appCard.className = "application-card";
+          appCard.innerHTML = `
+            <div class="app-header">
+              <div class="candidate-info">
+                <h3>${app.studentId?.name || "Candidate"}</h3>
+                <p class="candidate-email">${app.studentId?.email || ""}</p>
+              </div>
+              <div class="score-badge" style="background: ${scoreColor}20; border-color: ${scoreColor}">
+                <div class="score-value">${score}%</div>
+                <div class="score-label">Match Score</div>
+              </div>
+            </div>
+
+            <div class="score-breakdown">
+              <h4>Score Breakdown</h4>
+              <div class="breakdown-grid">
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Technical Skills</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${skillsPercent}%; background: linear-gradient(90deg, #3b82f6, #60a5fa);"></div>
+                    <span class="progress-text">${skillsPercent}%</span>
+                  </div>
+                </div>
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Experience</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${experiencePercent}%; background: linear-gradient(90deg, #8b5cf6, #a78bfa);"></div>
+                    <span class="progress-text">${experiencePercent}%</span>
+                  </div>
+                </div>
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Education</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${educationPercent}%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
+                    <span class="progress-text">${educationPercent}%</span>
+                  </div>
+                </div>
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Semantic Match</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${semanticPercent}%; background: linear-gradient(90deg, #f59e0b, #fbbf24);"></div>
+                    <span class="progress-text">${semanticPercent}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="skills-analysis">
+              <div class="skills-section">
+                <h4>✅ Matched Skills (${matchedSkills.length})</h4>
+                <div class="skills-tags">
+                  ${matchedSkills.map(s => `<span class="skill-tag skill-matched">${s}</span>`).join("") || "<span class='no-skills'>None</span>"}
+                </div>
+              </div>
+              <div class="skills-section">
+                <h4>❌ Missing Skills (${missingSkills.length})</h4>
+                <div class="skills-tags">
+                  ${missingSkills.map(s => `<span class="skill-tag skill-missing">${s}</span>`).join("") || "<span class='no-skills'>None</span>"}
+                </div>
+              </div>
+              <div class="skills-section">
+                <h4>⭐ Bonus Skills (${bonusSkills.length})</h4>
+                <div class="skills-tags">
+                  ${bonusSkills.map(s => `<span class="skill-tag skill-bonus">${s}</span>`).join("") || "<span class='no-skills'>None</span>"}
+                </div>
+              </div>
+            </div>
+
+            <div class="explanation-box">
+              <h4>📝 AI Analysis</h4>
+              <p>${explanation}</p>
+            </div>
+
+            <div class="app-actions">
+              <div class="status-badge" style="background: ${statusColor}20; color: ${statusColor}; border-color: ${statusColor}">
+                Status: ${app.status.charAt(0).toUpperCase() + app.status.slice(1)}
+              </div>
+              <div class="action-buttons">
+                ${app.status === "submitted" ? `
+                  <button class="btn-accept" onclick="updateApplicationStatus('${app.id}', 'accepted')">
+                    ✅ Accept
+                  </button>
+                  <button class="btn-reject" onclick="updateApplicationStatus('${app.id}', 'rejected')">
+                    ❌ Decline
+                  </button>
+                ` : `
+                  <button class="btn-secondary" onclick="updateApplicationStatus('${app.id}', '${app.status === "accepted" ? "rejected" : "accepted"}')">
+                    ${app.status === "accepted" ? "Change to Rejected" : "Change to Accepted"}
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+          list.appendChild(appCard);
+        });
+      }
+
+      async function updateApplicationStatus(appId, status) {
+        if (!confirm(`Are you sure you want to ${status === "accepted" ? "accept" : "reject"} this application?`)) {
+          return;
+        }
+
+        const res = await fetch(`/api/recruiter/applications/${appId}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status })
+        });
+
+        if (!res.ok) {
+          alert("Failed to update application status");
+          return;
+        }
+
+        if (selectedJobId) {
+          const job = await fetch(`/api/recruiter/jobs/${selectedJobId}`).then(r => r.json());
+          loadApplications(selectedJobId, job.title);
+        }
+      }
+
+      document.getElementById("job-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const data = Object.fromEntries(new FormData(form).entries());
+        data.requiredSkills = data.requiredSkills
+          ? data.requiredSkills.split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
+        data.softSkills = data.softSkills
+          ? data.softSkills.split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
+        const res = await fetch("/api/recruiter/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok) {
+          alert("Failed to create job");
+          return;
+        }
+        form.reset();
+        loadJobs();
+      });
+
+      document.getElementById("logout-btn").addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        window.location.href = "/";
+      });
+
+      loadJobs();
+    </script>
+  </body>
+</html>

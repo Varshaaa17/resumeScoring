@@ -1,0 +1,196 @@
+import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/App';
+import axios from 'axios';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Briefcase, GraduationCap, ArrowLeft } from 'lucide-react';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const AuthPage = () => {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  const [isLogin, setIsLogin] = useState(true);
+  const [role, setRole] = useState(searchParams.get('role') || 'student');
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    name: '',
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const endpoint = isLogin ? '/auth/login' : '/auth/register';
+      const payload = isLogin
+        ? { email: formData.email, password: formData.password }
+        : { ...formData, role };
+
+      const response = await axios.post(`${API}${endpoint}`, payload);
+      login(response.data.token, response.data.user);
+      
+      const redirectPath = role === 'recruiter' ? '/recruiter/dashboard' : '/student/dashboard';
+      navigate(redirectPath);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
+      <div className="w-full max-w-md">
+        {/* Back Button */}
+        <button
+          onClick={() => navigate('/')}
+          className="flex items-center gap-2 text-text-secondary hover:text-primary mb-8 transition-colors"
+          data-testid="back-to-home-btn"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Home</span>
+        </button>
+
+        {/* Auth Card */}
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-8">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div className={`w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center ${
+              role === 'recruiter' ? 'bg-primary/10' : 'bg-secondary/10'
+            }`}>
+              {role === 'recruiter' ? (
+                <Briefcase className="w-8 h-8 text-primary" />
+              ) : (
+                <GraduationCap className="w-8 h-8 text-secondary" />
+              )}
+            </div>
+            <h2 className="text-3xl font-heading font-bold text-text-primary mb-2">
+              {isLogin ? 'Welcome Back' : 'Create Account'}
+            </h2>
+            <p className="text-text-secondary">
+              {isLogin ? 'Sign in to continue' : `Sign up as ${role === 'recruiter' ? 'a Recruiter' : 'a Job Seeker'}`}
+            </p>
+          </div>
+
+          {/* Role Toggle (only for signup) */}
+          {!isLogin && (
+            <div className="flex gap-2 mb-6 p-1 bg-slate-100 rounded-full" data-testid="role-toggle">
+              <button
+                type="button"
+                onClick={() => setRole('student')}
+                className={`flex-1 py-2 px-4 rounded-full font-medium transition-colors ${
+                  role === 'student'
+                    ? 'bg-secondary text-white'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+                data-testid="student-role-btn"
+              >
+                Job Seeker
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('recruiter')}
+                className={`flex-1 py-2 px-4 rounded-full font-medium transition-colors ${
+                  role === 'recruiter'
+                    ? 'bg-primary text-white'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+                data-testid="recruiter-role-btn"
+              >
+                Recruiter
+              </button>
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!isLogin && (
+              <div>
+                <Label htmlFor="name" className="text-text-primary font-medium">Full Name</Label>
+                <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="mt-1 bg-slate-50 border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  placeholder="John Doe"
+                  data-testid="name-input"
+                />
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="email" className="text-text-primary font-medium">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                required
+                value={formData.email}
+                onChange={handleChange}
+                className="mt-1 bg-slate-50 border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                placeholder="you@example.com"
+                data-testid="email-input"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="password" className="text-text-primary font-medium">Password</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                required
+                value={formData.password}
+                onChange={handleChange}
+                className="mt-1 bg-slate-50 border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                placeholder="••••••••"
+                data-testid="password-input"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={loading}
+              className={`w-full rounded-full py-6 font-semibold text-base ${
+                role === 'recruiter'
+                  ? 'btn-primary'
+                  : 'bg-secondary hover:bg-secondary/90 text-white'
+              }`}
+              data-testid="submit-btn"
+            >
+              {loading ? 'Please wait...' : (isLogin ? 'Sign In' : 'Create Account')}
+            </Button>
+          </form>
+
+          {/* Toggle Login/Signup */}
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setIsLogin(!isLogin)}
+              className="text-text-secondary hover:text-primary transition-colors"
+              data-testid="toggle-auth-mode-btn"
+            >
+              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AuthPage;

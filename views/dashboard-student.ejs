@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Student Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/student.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <h1>🎓 Student Dashboard</h1>
+        <nav>
+          <a href="/ats-checker" class="nav-link">🔍 ATS Checker</a>
+        </nav>
+        <button id="logout-btn" class="btn-secondary">Logout</button>
+      </header>
+
+      <section class="dashboard-grid">
+        <div class="card">
+          <h2>💼 Open Jobs</h2>
+          <div id="jobs-list" class="jobs-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>📝 My Applications</h2>
+          <div id="applications-list" class="applications-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      async function loadJobs() {
+        const res = await fetch("/api/student/jobs");
+        if (!res.ok) return;
+        const jobs = await res.json();
+        const list = document.getElementById("jobs-list");
+        list.innerHTML = "";
+        
+        if (jobs.length === 0) {
+          list.innerHTML = "<p class='empty-state'>No open jobs available at the moment.</p>";
+          return;
+        }
+
+        jobs.forEach((job) => {
+          const jobCard = document.createElement("div");
+          jobCard.className = "job-card";
+          jobCard.innerHTML = `
+            <div class="job-card-header">
+              <h3>${job.title}</h3>
+            </div>
+            <p class="job-description">${job.descriptionText.substring(0, 150)}...</p>
+            ${job.requiredSkills && job.requiredSkills.length > 0 ? `
+              <div class="job-skills">
+                <strong>Required Skills:</strong>
+                <div class="skills-tags">
+                  ${job.requiredSkills.slice(0, 5).map(s => `<span class="skill-tag">${s}</span>`).join("")}
+                  ${job.requiredSkills.length > 5 ? `<span class="skill-tag">+${job.requiredSkills.length - 5} more</span>` : ""}
+                </div>
+              </div>
+            ` : ""}
+            <button class="btn-apply" data-id="${job.id}">Apply Now</button>
+          `;
+          jobCard.querySelector(".btn-apply").addEventListener("click", () => {
+            openApply(job.id);
+          });
+          list.appendChild(jobCard);
+        });
+      }
+
+      function openApply(jobId) {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".pdf,.txt";
+        input.onchange = async () => {
+          const file = input.files[0];
+          if (!file) return;
+          
+          const formData = new FormData();
+          formData.append("resume", file);
+          
+          const loadingMsg = document.createElement("div");
+          loadingMsg.className = "loading-message";
+          loadingMsg.textContent = "Processing your application and calculating match score...";
+          document.body.appendChild(loadingMsg);
+
+          try {
+            const res = await fetch(`/api/student/jobs/${jobId}/apply`, {
+              method: "POST",
+              body: formData,
+            });
+            
+            if (!res.ok) {
+              throw new Error("Failed to apply");
+            }
+            
+            const application = await res.json();
+            loadingMsg.remove();
+            alert(`✅ Application submitted successfully!\n\nMatch Score: ${application.scoreSnapshot?.finalScore || "N/A"}%\n\nYour application has been scored and sent to the recruiter.`);
+            loadApplications();
+          } catch (error) {
+            loadingMsg.remove();
+            alert("❌ Failed to submit application. Please try again.");
+          }
+        };
+        input.click();
+      }
+
+      async function loadApplications() {
+        const res = await fetch("/api/student/applications");
+        if (!res.ok) return;
+        const apps = await res.json();
+        const list = document.getElementById("applications-list");
+        list.innerHTML = "";
+
+        if (apps.length === 0) {
+          list.innerHTML = "<p class='empty-state'>You haven't applied to any jobs yet. Browse jobs above to get started!</p>";
+          return;
+        }
+
+        apps.forEach((app) => {
+          const score = app.scoreSnapshot?.finalScore ?? 0;
+          const components = app.scoreSnapshot?.components || {};
+          const skillsDetail = app.scoreSnapshot?.skillsDetail || {};
+          const explanation = app.scoreSnapshot?.explanation || "Score calculated based on resume and job description match.";
+
+          const skillsPercent = Math.round((components.skills || 0) * 100);
+          const experiencePercent = Math.round((components.experience || 0) * 100);
+          const educationPercent = Math.round((components.education || 0) * 100);
+          const semanticPercent = Math.round((components.semantic || 0) * 100);
+
+          const scoreColor = score >= 80 ? "#22c55e" : score >= 60 ? "#f59e0b" : "#ef4444";
+          const statusColor = app.status === "accepted" ? "#22c55e" : 
+                             app.status === "rejected" ? "#ef4444" : "#6366f1";
+
+          const appCard = document.createElement("div");
+          appCard.className = "application-card";
+          appCard.innerHTML = `
+            <div class="app-header">
+              <div>
+                <h3>${app.jobId?.title || "Job Application"}</h3>
+                <p class="app-date">Applied: ${new Date(app.createdAt).toLocaleDateString()}</p>
+              </div>
+              <div class="score-badge" style="background: ${scoreColor}20; border-color: ${scoreColor}">
+                <div class="score-value">${score}%</div>
+                <div class="score-label">Match</div>
+              </div>
+            </div>
+
+            <div class="status-badge-large" style="background: ${statusColor}20; color: ${statusColor}; border-color: ${statusColor}">
+              Status: ${app.status.charAt(0).toUpperCase() + app.status.slice(1)}
+            </div>
+
+            <div class="score-breakdown">
+              <h4>📊 Score Breakdown</h4>
+              <div class="breakdown-grid">
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Technical Skills (40%)</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${skillsPercent}%; background: linear-gradient(90deg, #3b82f6, #60a5fa);"></div>
+                    <span class="progress-text">${skillsPercent}%</span>
+                  </div>
+                </div>
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Experience (25%)</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${experiencePercent}%; background: linear-gradient(90deg, #8b5cf6, #a78bfa);"></div>
+                    <span class="progress-text">${experiencePercent}%</span>
+                  </div>
+                </div>
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Education (20%)</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${educationPercent}%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
+                    <span class="progress-text">${educationPercent}%</span>
+                  </div>
+                </div>
+                <div class="breakdown-item">
+                  <div class="breakdown-label">Semantic Match (15%)</div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${semanticPercent}%; background: linear-gradient(90deg, #f59e0b, #fbbf24);"></div>
+                    <span class="progress-text">${semanticPercent}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="skills-summary">
+              <div class="skill-stat">
+                <span class="stat-value">${(skillsDetail.matched || []).length}</span>
+                <span class="stat-label">Matched Skills</span>
+              </div>
+              <div class="skill-stat">
+                <span class="stat-value">${(skillsDetail.missing || []).length}</span>
+                <span class="stat-label">Missing Skills</span>
+              </div>
+              <div class="skill-stat">
+                <span class="stat-value">${(skillsDetail.bonus || []).length}</span>
+                <span class="stat-label">Bonus Skills</span>
+              </div>
+            </div>
+
+            <div class="explanation-box">
+              <p>${explanation}</p>
+            </div>
+          `;
+          list.appendChild(appCard);
+        });
+      }
+
+      document.getElementById("logout-btn").addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        window.location.href = "/";
+      });
+
+      loadJobs();
+      loadApplications();
+    </script>
+  </body>
+</html>

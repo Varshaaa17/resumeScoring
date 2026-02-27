@@ -1,0 +1,140 @@
+{
+  "typography": {
+    "headings": {
+      "fontFamily": "Manrope, sans-serif",
+      "weights": ["600", "700", "800"],
+      "letterSpacing": "-0.02em",
+      "lineHeight": "1.1"
+    },
+    "body": {
+      "fontFamily": "Inter, sans-serif",
+      "weights": ["400", "500"],
+      "letterSpacing": "0",
+      "lineHeight": "1.6"
+    },
+    "mono": {
+      "fontFamily": "JetBrains Mono, monospace",
+      "weights": ["400"]
+    }
+  },
+  "colors": {
+    "theme": "light",
+    "palette": {
+      "primary": {
+        "DEFAULT": "#4F46E5",
+        "foreground": "#FFFFFF",
+        "description": "Vibrant Indigo - Use for primary actions, active states, and brand identity."
+      },
+      "secondary": {
+        "DEFAULT": "#06B6D4",
+        "foreground": "#FFFFFF",
+        "description": "Electric Cyan - Use for secondary actions, success indicators, and tech vibes."
+      },
+      "accent": {
+        "DEFAULT": "#F43F5E",
+        "foreground": "#FFFFFF",
+        "description": "Bold Rose - Use for high-priority CTAs (Apply, Delete) and alerts."
+      },
+      "background": {
+        "DEFAULT": "#F8FAFC",
+        "paper": "#FFFFFF",
+        "subtle": "#F1F5F9"
+      },
+      "text": {
+        "primary": "#0F172A",
+        "secondary": "#475569",
+        "muted": "#94A3B8"
+      },
+      "status": {
+        "success": "#10B981",
+        "warning": "#F59E0B",
+        "error": "#EF4444",
+        "info": "#3B82F6"
+      }
+    },
+    "gradients": {
+      "brand": "linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)",
+      "glow": "radial-gradient(circle at center, rgba(79, 70, 229, 0.15) 0%, rgba(255, 255, 255, 0) 70%)"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "containerPadding": "p-6 md:p-12 lg:p-16",
+      "sectionGap": "gap-12 md:gap-24",
+      "elementGap": "gap-4 md:gap-6"
+    },
+    "grids": {
+      "bento": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-6",
+      "dashboard": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+      "card": "flex flex-col p-6 bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300"
+    },
+    "containers": {
+      "main": "max-w-7xl mx-auto w-full",
+      "narrow": "max-w-4xl mx-auto w-full"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-white hover:bg-primary/90 rounded-full px-8 py-3 font-semibold shadow-lg shadow-primary/20 transition-transform hover:-translate-y-0.5",
+      "secondary": "bg-white text-primary border-2 border-primary/10 hover:border-primary/30 rounded-full px-8 py-3 font-medium transition-colors",
+      "ghost": "text-slate-600 hover:text-primary hover:bg-slate-50 rounded-lg px-4 py-2 font-medium"
+    },
+    "cards": {
+      "base": "bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden",
+      "interactive": "group cursor-pointer hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300"
+    },
+    "inputs": {
+      "base": "bg-slate-50 border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-lg px-4 py-3 transition-all"
+    },
+    "badges": {
+      "base": "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium",
+      "success": "bg-emerald-50 text-emerald-700 border border-emerald-100",
+      "warning": "bg-amber-50 text-amber-700 border border-amber-100",
+      "neutral": "bg-slate-100 text-slate-600 border border-slate-200"
+    }
+  },
+  "visual_enhancers": {
+    "shadows": {
+      "soft": "0 4px 20px -2px rgba(0, 0, 0, 0.05)",
+      "glow": "0 0 20px rgba(79, 70, 229, 0.15)"
+    },
+    "borders": {
+      "subtle": "1px solid rgba(226, 232, 240, 0.8)",
+      "highlight": "1px solid rgba(79, 70, 229, 0.2)"
+    },
+    "glass": "backdrop-blur-xl bg-white/70 border border-white/20 shadow-sm"
+  },
+  "images": {
+    "landing_hero": {
+      "url": "https://images.unsplash.com/photo-1758691736975-9f7f643d178e",
+      "alt": "Diverse team collaborating in a modern office",
+      "usage": "Hero section background or split layout visual"
+    },
+    "student_lifestyle": {
+      "url": "https://images.unsplash.com/photo-1655720348616-184ae7fad7e3",
+      "alt": "Student working on laptop outdoors",
+      "usage": "Student dashboard welcome or profile section"
+    },
+    "recruiter_work": {
+      "url": "https://images.unsplash.com/photo-1633114072859-7e8171f1bc95",
+      "alt": "Professional recruiter analyzing data on laptop",
+      "usage": "Recruiter dashboard header or features section"
+    },
+    "tech_abstract": {
+      "url": "https://images.unsplash.com/photo-1644088379091-d574269d422f",
+      "alt": "Abstract blue data network connection",
+      "usage": "Subtle background texture for data visualization sections"
+    }
+  },
+  "universal_guidelines": [
+    "Use 'Manrope' for all headings to give a modern, geometric feel.",
+    "Use 'Inter' for body text for maximum readability.",
+    "Primary color is Indigo (#4F46E5). Use it for primary actions.",
+    "Secondary color is Cyan (#06B6D4). Use it for data visualization and accents.",
+    "Accent color is Rose (#F43F5E). Use sparingly for high-impact CTAs.",
+    "Layouts must be spacious. Use p-8 or p-12 for main containers.",
+    "Cards should have a subtle border and soft shadow. Hover states should lift the card.",
+    "Data visualization (charts, bars) must use the brand palette (Indigo, Cyan, Emerald, Amber).",
+    "All interactive elements must have a hover state and a focus ring.",
+    "Use 'sonner' for toast notifications.",
+    "Ensure all text meets WCAG AA contrast ratios.",

@@ -1,0 +1,601 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/App';
+import axios from 'axios';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { GraduationCap, LogOut, Upload, Briefcase, FileText, TrendingUp, Target } from 'lucide-react';
+import * as pdfjsLib from 'pdfjs-dist';
+
+// Configure PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const StudentDashboard = () => {
+  const { user, logout, token } = useAuth();
+  const navigate = useNavigate();
+  const [jobs, setJobs] = useState([]);
+  const [resume, setResume] = useState(null);
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isResumeDialogOpen, setIsResumeDialogOpen] = useState(false);
+  const [resumeText, setResumeText] = useState('');
+  const [isScoreDialogOpen, setIsScoreDialogOpen] = useState(false);
+  const [scoreJobDescription, setScoreJobDescription] = useState('');
+  const [matchScore, setMatchScore] = useState(null);
+  const [scoringLoading, setScoringLoading] = useState(false);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [jobsRes, appsRes] = await Promise.all([
+        axios.get(`${API}/jobs`),
+        axios.get(`${API}/applications/my-applications`, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+      ]);
+      setJobs(jobsRes.data);
+      setApplications(appsRes.data);
+
+      // Try to fetch resume
+      try {
+        const resumeRes = await axios.get(`${API}/resumes/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setResume(resumeRes.data);
+      } catch (error) {
+        // No resume uploaded yet
+      }
+    } catch (error) {
+      console.error('Failed to fetch data:', error);
+      toast.error('Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+      let extractedText = '';
+
+      if (file.type === 'application/pdf') {
+        // Extract text from PDF
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const textContent = await page.getTextContent();
+          const pageText = textContent.items.map(item => item.str).join(' ');
+          extractedText += pageText + '\n';
+        }
+      } else if (file.type === 'text/plain') {
+        extractedText = await file.text();
+      } else {
+        toast.error('Please upload a PDF or TXT file');
+        return;
+      }
+
+      setResumeText(extractedText);
+    } catch (error) {
+      console.error('Failed to extract text:', error);
+      toast.error('Failed to read file');
+    }
+  };
+
+  const handleResumeSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const formData = new FormData();
+      formData.append('resume_text', resumeText);
+
+      await axios.post(`${API}/resumes`, formData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      toast.success('Resume uploaded successfully!');
+      setIsResumeDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to upload resume');
+    }
+  };
+
+  const handleGetScore = async () => {
+    if (!resume) {
+      toast.error('Please upload your resume first');
+      return;
+    }
+    if (!scoreJobDescription) {
+      toast.error('Please enter a job description');
+      return;
+    }
+
+    setScoringLoading(true);
+    try {
+      const response = await axios.post(`${API}/score-resume`, {
+        resume_text: resume.resume_text,
+        job_description: scoreJobDescription
+      });
+      setMatchScore(response.data);
+    } catch (error) {
+      toast.error('Failed to generate score');
+    } finally {
+      setScoringLoading(false);
+    }
+  };
+
+  const handleApplyToJob = async (jobId) => {
+    if (!resume) {
+      toast.error('Please upload your resume first');
+      return;
+    }
+
+    // Check if already applied
+    if (applications.some(app => app.job_id === jobId)) {
+      toast.error('You have already applied to this job');
+      return;
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append('job_id', jobId);
+
+      await axios.post(`${API}/applications`, formData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      toast.success('Application submitted successfully!');
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to apply');
+    }
+  };
+
+  const viewJobDetails = (jobId) => {
+    navigate(`/job/${jobId}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-secondary/10 rounded-xl flex items-center justify-center">
+              <GraduationCap className="w-6 h-6 text-secondary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-heading font-bold text-text-primary">CareerFit</h1>
+              <p className="text-sm text-text-secondary">Job Seeker Dashboard</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-text-secondary">Welcome, <span className="font-semibold text-text-primary">{user.name}</span></span>
+            <Button
+              variant="ghost"
+              onClick={logout}
+              className="text-text-secondary hover:text-accent"
+              data-testid="logout-btn"
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-6 py-12">
+        {/* Stats & Resume Section */}
+        <div className="grid md:grid-cols-3 gap-6 mb-12">
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-secondary/10 rounded-xl flex items-center justify-center">
+                <Briefcase className="w-6 h-6 text-secondary" />
+              </div>
+              <div>
+                <p className="text-3xl font-bold text-text-primary">{jobs.length}</p>
+                <p className="text-sm text-text-secondary">Available Jobs</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+                <FileText className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <p className="text-3xl font-bold text-text-primary">{applications.length}</p>
+                <p className="text-sm text-text-secondary">Applications Sent</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-status-success/10 rounded-xl flex items-center justify-center">
+                <TrendingUp className="w-6 h-6 text-status-success" />
+              </div>
+              <div>
+                <p className="text-3xl font-bold text-text-primary">AI</p>
+                <p className="text-sm text-text-secondary">Match Scoring</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Resume & Score Actions */}
+        <div className="grid md:grid-cols-2 gap-6 mb-12">
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h3 className="text-xl font-heading font-bold text-text-primary mb-2">Your Resume</h3>
+                <p className="text-text-secondary text-sm">
+                  {resume ? 'Resume uploaded' : 'Upload your resume to start applying'}
+                </p>
+              </div>
+              {resume && (
+                <span className="px-3 py-1 bg-status-success/10 text-status-success text-sm font-medium rounded-full">
+                  Uploaded
+                </span>
+              )}
+            </div>
+            <Dialog open={isResumeDialogOpen} onOpenChange={setIsResumeDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="w-full btn-secondary" data-testid="upload-resume-btn">
+                  <Upload className="w-4 h-4 mr-2" />
+                  {resume ? 'Update Resume' : 'Upload Resume'}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle className="text-2xl font-heading font-bold">Upload Your Resume</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleResumeSubmit} className="space-y-4 mt-4">
+                  <div>
+                    <label className="block text-sm font-medium text-text-primary mb-2">
+                      Upload PDF or TXT file
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.txt"
+                      onChange={handleFileUpload}
+                      className="w-full text-sm text-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                      data-testid="resume-file-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-text-primary mb-2">
+                      Or paste your resume text
+                    </label>
+                    <Textarea
+                      value={resumeText}
+                      onChange={(e) => setResumeText(e.target.value)}
+                      placeholder="Paste your resume text here..."
+                      rows={10}
+                      className="resize-none"
+                      data-testid="resume-text-input"
+                    />
+                  </div>
+                  <Button type="submit" disabled={!resumeText} className="w-full bg-secondary hover:bg-secondary/90 text-white rounded-full" data-testid="submit-resume-btn">
+                    Save Resume
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <div className="mb-4">
+              <h3 className="text-xl font-heading font-bold text-text-primary mb-2">Get Match Score</h3>
+              <p className="text-text-secondary text-sm">
+                Check how well your resume matches a job description
+              </p>
+            </div>
+            <Dialog open={isScoreDialogOpen} onOpenChange={setIsScoreDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="w-full btn-primary" disabled={!resume} data-testid="get-match-score-btn">
+                  <Target className="w-4 h-4 mr-2" />
+                  Get Match Score
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle className="text-2xl font-heading font-bold">AI Match Score Analysis</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 mt-4">
+                  <div>
+                    <label className="block text-sm font-medium text-text-primary mb-2">
+                      Enter Job Description
+                    </label>
+                    <Textarea
+                      value={scoreJobDescription}
+                      onChange={(e) => setScoreJobDescription(e.target.value)}
+                      placeholder="Paste the job description here..."
+                      rows={8}
+                      className="resize-none"
+                      data-testid="job-description-input"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleGetScore}
+                    disabled={!scoreJobDescription || scoringLoading}
+                    className="w-full btn-primary"
+                    data-testid="calculate-score-btn"
+                  >
+                    {scoringLoading ? 'Analyzing...' : 'Calculate Match Score'}
+                  </Button>
+
+                  {matchScore && (
+                    <div className="mt-8 space-y-6" data-testid="match-score-results">
+                      <div className="text-center">
+                        <div className="inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-brand mb-4">
+                          <span className="text-5xl font-bold text-white">{matchScore.overall_score}%</span>
+                        </div>
+                        <h3 className="text-2xl font-heading font-bold text-text-primary">Overall Match Score</h3>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div>
+                          <div className="flex justify-between mb-2">
+                            <span className="text-sm font-semibold text-text-primary">Technical Skills</span>
+                            <span className="text-sm font-bold text-primary">{matchScore.technical_skills_score}%</span>
+                          </div>
+                          <div className="score-bar-container">
+                            <div
+                              className="score-bar"
+                              style={{ width: `${matchScore.technical_skills_score}%`, background: '#4F46E5' }}
+                            ></div>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex justify-between mb-2">
+                            <span className="text-sm font-semibold text-text-primary">Soft Skills</span>
+                            <span className="text-sm font-bold text-secondary">{matchScore.soft_skills_score}%</span>
+                          </div>
+                          <div className="score-bar-container">
+                            <div
+                              className="score-bar"
+                              style={{ width: `${matchScore.soft_skills_score}%`, background: '#06B6D4' }}
+                            ></div>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex justify-between mb-2">
+                            <span className="text-sm font-semibold text-text-primary">Experience</span>
+                            <span className="text-sm font-bold text-status-success">{matchScore.experience_score}%</span>
+                          </div>
+                          <div className="score-bar-container">
+                            <div
+                              className="score-bar"
+                              style={{ width: `${matchScore.experience_score}%`, background: '#10B981' }}
+                            ></div>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex justify-between mb-2">
+                            <span className="text-sm font-semibold text-text-primary">Education</span>
+                            <span className="text-sm font-bold text-status-warning">{matchScore.education_score}%</span>
+                          </div>
+                          <div className="score-bar-container">
+                            <div
+                              className="score-bar"
+                              style={{ width: `${matchScore.education_score}%`, background: '#F59E0B' }}
+                            ></div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid md:grid-cols-2 gap-6">
+                        {matchScore.matched_skills && matchScore.matched_skills.length > 0 && (
+                          <div>
+                            <h4 className="font-heading font-bold text-text-primary mb-3">Matched Skills</h4>
+                            <div className="flex flex-wrap gap-2">
+                              {matchScore.matched_skills.map((skill, idx) => (
+                                <span key={idx} className="skill-badge bg-status-success/10 text-status-success border border-status-success/20">
+                                  {skill}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {matchScore.missing_skills && matchScore.missing_skills.length > 0 && (
+                          <div>
+                            <h4 className="font-heading font-bold text-text-primary mb-3">Missing Skills</h4>
+                            <div className="flex flex-wrap gap-2">
+                              {matchScore.missing_skills.map((skill, idx) => (
+                                <span key={idx} className="skill-badge bg-accent/10 text-accent border border-accent/20">
+                                  {skill}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {matchScore.bonus_skills && matchScore.bonus_skills.length > 0 && (
+                        <div>
+                          <h4 className="font-heading font-bold text-text-primary mb-3">Bonus Skills</h4>
+                          <div className="flex flex-wrap gap-2">
+                            {matchScore.bonus_skills.map((skill, idx) => (
+                              <span key={idx} className="skill-badge bg-secondary/10 text-secondary border border-secondary/20">
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {matchScore.recommendations && matchScore.recommendations.length > 0 && (
+                        <div className="bg-primary/5 rounded-xl p-6">
+                          <h4 className="font-heading font-bold text-text-primary mb-3">Recommendations</h4>
+                          <ul className="space-y-2">
+                            {matchScore.recommendations.map((rec, idx) => (
+                              <li key={idx} className="text-text-secondary flex items-start gap-2">
+                                <span className="text-primary mt-1">•</span>
+                                <span>{rec}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {matchScore.career_timeline && (
+                        <div className="bg-slate-50 rounded-xl p-6">
+                          <h4 className="font-heading font-bold text-text-primary mb-4">Career Timeline Analysis</h4>
+                          {matchScore.career_timeline.roles && matchScore.career_timeline.roles.length > 0 && (
+                            <div className="space-y-3">
+                              {matchScore.career_timeline.roles.map((role, idx) => (
+                                <div key={idx} className="flex items-start gap-3">
+                                  <div className="w-2 h-2 bg-primary rounded-full mt-2"></div>
+                                  <div>
+                                    <p className="font-semibold text-text-primary">{role.title}</p>
+                                    <p className="text-sm text-text-secondary">{role.company} • {role.duration} ({role.years} years)</p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {matchScore.career_timeline.gaps && matchScore.career_timeline.gaps.length > 0 && (
+                            <div className="mt-4 p-4 bg-status-warning/10 rounded-lg">
+                              <p className="text-sm font-semibold text-status-warning mb-2">Career Gaps Detected</p>
+                              {matchScore.career_timeline.gaps.map((gap, idx) => (
+                                <p key={idx} className="text-sm text-text-secondary">
+                                  {gap.period} ({gap.duration_months} months)
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+
+        {/* Available Jobs */}
+        <div className="mb-12">
+          <h2 className="text-3xl font-heading font-bold text-text-primary mb-8">Available Jobs</h2>
+          {loading ? (
+            <div className="text-center py-12">
+              <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+            </div>
+          ) : jobs.length === 0 ? (
+            <div className="text-center py-24 bg-white rounded-2xl border border-slate-200">
+              <Briefcase className="w-16 h-16 text-text-muted mx-auto mb-4" />
+              <h3 className="text-xl font-heading font-bold text-text-primary mb-2">No jobs available</h3>
+              <p className="text-text-secondary">Check back later for new opportunities</p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-6">
+              {jobs.map((job) => {
+                const hasApplied = applications.some(app => app.job_id === job.id);
+                return (
+                  <div
+                    key={job.id}
+                    className="bg-white rounded-2xl border border-slate-200 p-6 card-interactive"
+                    data-testid={`job-card-${job.id}`}
+                  >
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h3 className="text-xl font-heading font-bold text-text-primary mb-1">{job.title}</h3>
+                        <p className="text-text-secondary">{job.company}</p>
+                      </div>
+                      {hasApplied && (
+                        <span className="px-3 py-1 bg-secondary/10 text-secondary text-sm font-medium rounded-full">
+                          Applied
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-2 mb-4">
+                      <p className="text-sm text-text-secondary">
+                        <span className="font-medium">Location:</span> {job.location}
+                      </p>
+                      <p className="text-sm text-text-secondary">
+                        <span className="font-medium">Type:</span> {job.job_type}
+                      </p>
+                      <p className="text-sm text-text-secondary">
+                        <span className="font-medium">Experience:</span> {job.experience_required}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={() => viewJobDetails(job.id)}
+                        className="flex-1 btn-secondary"
+                        data-testid={`view-details-btn-${job.id}`}
+                      >
+                        View Details
+                      </Button>
+                      <Button
+                        onClick={() => handleApplyToJob(job.id)}
+                        disabled={hasApplied || !resume}
+                        className="flex-1 bg-accent hover:bg-accent/90 text-white rounded-full"
+                        data-testid={`apply-btn-${job.id}`}
+                      >
+                        {hasApplied ? 'Applied' : 'Apply Now'}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* My Applications */}
+        {applications.length > 0 && (
+          <div>
+            <h2 className="text-3xl font-heading font-bold text-text-primary mb-8">My Applications</h2>
+            <div className="space-y-6">
+              {applications.map((app) => (
+                <div key={app.id} className="bg-white rounded-2xl border border-slate-200 p-6" data-testid={`application-${app.id}`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <h3 className="text-xl font-heading font-bold text-text-primary mb-1">
+                        {app.job?.title || 'Job'}
+                      </h3>
+                      <p className="text-text-secondary">
+                        {app.job?.company} • Applied {new Date(app.applied_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <span className={`px-4 py-2 rounded-full font-medium ${
+                      app.status === 'accepted'
+                        ? 'bg-status-success/10 text-status-success'
+                        : app.status === 'rejected'
+                        ? 'bg-accent/10 text-accent'
+                        : 'bg-status-warning/10 text-status-warning'
+                    }`}>
+                      {app.status}
+                    </span>
+                  </div>
+
+                  {app.match_score && (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-4">
+                        <span className="text-text-secondary">Match Score:</span>
+                        <span className="text-3xl font-bold text-primary">{app.match_score.overall_score}%</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default StudentDashboard;

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ATS Checker</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/ats-checker.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <h1>ATS Checker</h1>
+        <button id="back-btn">Back to dashboard</button>
+      </header>
+      <section class="grid">
+        <div>
+          <h2>Upload Resume & Job Description</h2>
+          <form id="ats-form">
+            <label>Resume (PDF) <input type="file" name="resume" accept=".pdf" required /></label>
+            <label>Job Description <textarea name="jdText" required></textarea></label>
+            <button type="submit">Check Score</button>
+          </form>
+        </div>
+        <div>
+          <h2>Results</h2>
+          <div id="results"></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      document.getElementById("back-btn").addEventListener("click", () => {
+        window.location.href = "/dashboard/student";
+      });
+
+      document.getElementById("ats-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const resultsDiv = document.getElementById("results");
+        const submitBtn = form.querySelector("button[type='submit']");
+        
+        // Show loading state
+        resultsDiv.innerHTML = "<div class='loading'>Processing your resume and calculating match score... Please wait.</div>";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Processing...";
+
+        try {
+          const res = await fetch("/api/student/ats-check", {
+            method: "POST",
+            body: formData,
+          });
+          
+          const data = await res.json();
+          
+          if (!res.ok) {
+            throw new Error(data.error || data.details || "ATS check failed");
+          }
+          const bars = data.bars || {};
+          const skill = Math.round((bars.technical || 0) * 100);
+          const soft = Math.round((bars.soft || 0) * 100);
+          const exp = Math.round((bars.experience || 0) * 100);
+          const edu = Math.round((bars.education || 0) * 100);
+
+          const scoreColor = data.finalScore >= 80 ? "#22c55e" : data.finalScore >= 60 ? "#f59e0b" : "#ef4444";
+
+          resultsDiv.innerHTML = `
+            <div class="score-header" style="background: ${scoreColor}20; border-color: ${scoreColor}; border: 2px solid; border-radius: 1rem; padding: 1.5rem; margin-bottom: 1.5rem; text-align: center;">
+              <h3 style="margin: 0 0 0.5rem 0; color: ${scoreColor}; font-size: 2rem;">Match Score: ${data.finalScore}%</h3>
+              <p style="margin: 0; color: #94a3b8;">Based on resume and job description analysis</p>
+            </div>
+            
+            <div class="score-breakdown-section">
+              <h4>📊 Score Breakdown</h4>
+              <div class="bar-group">
+                <div class="bar-item">
+                  <div class="bar-label">Technical Skills (40%)</div>
+                  <div class="bar"><div class="bar-fill" style="width:${skill}%; background: linear-gradient(90deg, #3b82f6, #60a5fa);"></div><span class="bar-text">${skill}%</span></div>
+                </div>
+                <div class="bar-item">
+                  <div class="bar-label">Soft Skills</div>
+                  <div class="bar"><div class="bar-fill" style="width:${soft}%; background: linear-gradient(90deg, #8b5cf6, #a78bfa);"></div><span class="bar-text">${soft}%</span></div>
+                </div>
+                <div class="bar-item">
+                  <div class="bar-label">Experience (25%)</div>
+                  <div class="bar"><div class="bar-fill" style="width:${exp}%; background: linear-gradient(90deg, #10b981, #34d399);"></div><span class="bar-text">${exp}%</span></div>
+                </div>
+                <div class="bar-item">
+                  <div class="bar-label">Education (20%)</div>
+                  <div class="bar"><div class="bar-fill" style="width:${edu}%; background: linear-gradient(90deg, #f59e0b, #fbbf24);"></div><span class="bar-text">${edu}%</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="skills-section">
+              <h4>🔍 Skill Gap Analysis</h4>
+              <div class="skills-grid">
+                <div class="skill-box matched">
+                  <h5>✅ Matched Skills (${(data.skills?.matched || []).length})</h5>
+                  <div class="skills-tags">
+                    ${(data.skills?.matched || []).length > 0 
+                      ? (data.skills.matched.map(s => `<span class="skill-tag matched">${s}</span>`).join(""))
+                      : "<span class='no-skills'>None matched</span>"}
+                  </div>
+                </div>
+                <div class="skill-box missing">
+                  <h5>❌ Missing Skills (${(data.skills?.missing || []).length})</h5>
+                  <div class="skills-tags">
+                    ${(data.skills?.missing || []).length > 0 
+                      ? (data.skills.missing.map(s => `<span class="skill-tag missing">${s}</span>`).join(""))
+                      : "<span class='no-skills'>None missing</span>"}
+                  </div>
+                </div>
+                <div class="skill-box bonus">
+                  <h5>⭐ Bonus Skills (${(data.skills?.bonus || []).length})</h5>
+                  <div class="skills-tags">
+                    ${(data.skills?.bonus || []).length > 0 
+                      ? (data.skills.bonus.map(s => `<span class="skill-tag bonus">${s}</span>`).join(""))
+                      : "<span class='no-skills'>None</span>"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            ${(data.reverseRecommendations || []).length > 0 ? `
+            <div class="recommendations-section">
+              <h4>💡 Reverse Job Recommendations</h4>
+              <ul class="recommendations-list">
+                ${data.reverseRecommendations.map((r) => `
+                  <li>
+                    <strong>${r.title || "Job Role"}</strong>
+                    <p>${r.reason || ""}</p>
+                  </li>
+                `).join("")}
+              </ul>
+            </div>
+            ` : ""}
+
+            <div class="explanation-section">
+              <h4>📝 AI Analysis</h4>
+              <p class="explanation-text">${data.explanation || "Score calculated based on resume and job description match."}</p>
+            </div>
+          `;
+        } catch (error) {
+          resultsDiv.innerHTML = `
+            <div class="error-message">
+              <h3 style="color: #ef4444;">❌ Error</h3>
+              <p><strong>${error.message || "ATS check failed"}</strong></p>
+              <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0.5rem;">
+                Please ensure:
+                <ul style="text-align: left; display: inline-block;">
+                  <li>Your resume file is a valid PDF or TXT file</li>
+                  <li>The job description is not empty</li>
+                  <li>You are logged in as a student</li>
+                </ul>
+              </p>
+            </div>
+          `;
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Check Score";
+        }
+      });
+    </script>
+  </body>
+</html>
+

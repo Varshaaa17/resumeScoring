@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title><%= role === "recruiter" ? "Recruiter" : "Student" %> Login</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="centered">
+      <h1><%= role === "recruiter" ? "Recruiter" : "Student" %> Login</h1>
+      <form id="login-form">
+        <input type="hidden" name="role" value="<%= role %>" />
+        <label>Email <input type="email" name="email" required /></label>
+        <label>Password <input type="password" name="password" required /></label>
+        <button type="submit">Login</button>
+      </form>
+      <p>or <a href="/">Back to home</a></p>
+      <script>
+        const form = document.getElementById("login-form");
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const data = Object.fromEntries(new FormData(form).entries());
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+          if (!res.ok) {
+            alert("Login failed");
+            return;
+          }
+          const json = await res.json();
+          if (json.role === "recruiter") {
+            window.location.href = "/dashboard/recruiter";
+          } else {
+            window.location.href = "/dashboard/student";
+          }
+        });
+      </script>
+    </main>
+  </body>
+</html>
+

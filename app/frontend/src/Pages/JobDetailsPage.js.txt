@@ -1,0 +1,207 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/App';
+import axios from 'axios';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, MapPin, Briefcase, Clock, TrendingUp } from 'lucide-react';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const JobDetailsPage = () => {
+  const { jobId } = useParams();
+  const navigate = useNavigate();
+  const { user, token } = useAuth();
+  const [job, setJob] = useState(null);
+  const [resume, setResume] = useState(null);
+  const [hasApplied, setHasApplied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [applying, setApplying] = useState(false);
+
+  useEffect(() => {
+    fetchData();
+  }, [jobId]);
+
+  const fetchData = async () => {
+    try {
+      const jobRes = await axios.get(`${API}/jobs/${jobId}`);
+      setJob(jobRes.data);
+
+      if (user.role === 'student') {
+        // Check if has resume
+        try {
+          const resumeRes = await axios.get(`${API}/resumes/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          setResume(resumeRes.data);
+        } catch (error) {
+          // No resume
+        }
+
+        // Check if already applied
+        const appsRes = await axios.get(`${API}/applications/my-applications`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setHasApplied(appsRes.data.some(app => app.job_id === jobId));
+      }
+    } catch (error) {
+      console.error('Failed to fetch job:', error);
+      toast.error('Failed to load job details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApply = async () => {
+    if (!resume) {
+      toast.error('Please upload your resume first');
+      navigate('/student/dashboard');
+      return;
+    }
+
+    setApplying(true);
+    try {
+      const formData = new FormData();
+      formData.append('job_id', jobId);
+
+      await axios.post(`${API}/applications`, formData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      toast.success('Application submitted successfully!');
+      setHasApplied(true);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to apply');
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const handleBack = () => {
+    if (user.role === 'recruiter') {
+      navigate('/recruiter/dashboard');
+    } else {
+      navigate('/student/dashboard');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+      </div>
+    );
+  }
+
+  if (!job) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-heading font-bold text-text-primary mb-4">Job not found</h2>
+          <Button onClick={handleBack} className="btn-primary">
+            Go Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="max-w-4xl mx-auto px-6 py-12">
+        <button
+          onClick={handleBack}
+          className="flex items-center gap-2 text-text-secondary hover:text-primary mb-8 transition-colors"
+          data-testid="back-btn"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Dashboard</span>
+        </button>
+
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-8 md:p-12">
+          {/* Header */}
+          <div className="mb-8">
+            <h1 className="text-4xl font-heading font-bold text-text-primary mb-4">{job.title}</h1>
+            <p className="text-xl text-text-secondary mb-6">{job.company}</p>
+            
+            <div className="flex flex-wrap gap-4">
+              <div className="flex items-center gap-2 text-text-secondary">
+                <MapPin className="w-5 h-5 text-primary" />
+                <span>{job.location}</span>
+              </div>
+              <div className="flex items-center gap-2 text-text-secondary">
+                <Briefcase className="w-5 h-5 text-secondary" />
+                <span>{job.job_type}</span>
+              </div>
+              <div className="flex items-center gap-2 text-text-secondary">
+                <Clock className="w-5 h-5 text-status-warning" />
+                <span>{job.experience_required} experience</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="mb-8">
+            <h2 className="text-2xl font-heading font-bold text-text-primary mb-4">Job Description</h2>
+            <div className="prose max-w-none">
+              <p className="text-text-secondary whitespace-pre-wrap leading-relaxed">{job.description}</p>
+            </div>
+          </div>
+
+          {/* Required Skills */}
+          {job.skills_required && job.skills_required.length > 0 && (
+            <div className="mb-8">
+              <h2 className="text-2xl font-heading font-bold text-text-primary mb-4">Required Skills</h2>
+              <div className="flex flex-wrap gap-2">
+                {job.skills_required.map((skill, idx) => (
+                  <span
+                    key={idx}
+                    className="skill-badge bg-primary/10 text-primary border border-primary/20"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Apply Button (Student Only) */}
+          {user.role === 'student' && (
+            <div className="flex gap-4">
+              <Button
+                onClick={handleApply}
+                disabled={hasApplied || applying || !resume}
+                className="flex-1 bg-accent hover:bg-accent/90 text-white rounded-full py-6 text-lg font-semibold"
+                data-testid="apply-now-btn"
+              >
+                {applying ? 'Submitting...' : hasApplied ? 'Already Applied' : 'Apply Now'}
+              </Button>
+              {!resume && (
+                <Button
+                  onClick={() => navigate('/student/dashboard')}
+                  className="btn-secondary"
+                  data-testid="upload-resume-prompt-btn"
+                >
+                  Upload Resume
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Recruiter Info */}
+          {user.role === 'recruiter' && (
+            <div className="bg-primary/5 rounded-xl p-6">
+              <h3 className="font-heading font-bold text-text-primary mb-2">Posted by</h3>
+              <p className="text-text-secondary">{job.recruiter_name}</p>
+              <p className="text-sm text-text-muted mt-2">
+                Posted on {new Date(job.created_at).toLocaleDateString()}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default JobDetailsPage;
